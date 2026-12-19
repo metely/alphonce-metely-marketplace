@@ -31,8 +31,9 @@ from database import (
     get_admin_by_username,
     get_admin_count,
     get_admin_listings,
-homepage_images = get_homepage_images()
-return render_template("index.html", categories=PRODUCT_CATEGORIES, featured_listings=homepage_images["featured"], category_images=homepage_images["by_category"])
+get_homepage_images,
+
+
     get_listings,
     get_pending_mysql_sync_count,
     get_seller_by_username,
@@ -166,7 +167,8 @@ def inject_account_state():
 @app.get("/")
 def home():
     initialize_sqlite_database()
-    return render_template("index.html", categories=PRODUCT_CATEGORIES)
+    homepage_images = get_homepage_images()
+    return render_template("index.html", categories=PRODUCT_CATEGORIES, featured_listings=homepage_images["featured"], category_images=homepage_images["by_category"])
 
 
 @app.get("/qr.png")
