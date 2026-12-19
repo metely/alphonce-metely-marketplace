@@ -208,6 +208,39 @@ def insert_listing(
         connection.close()
 
 
+def get_homepage_images(featured_limit=4):
+        connection = get_sqlite_connection()
+        try:
+                    featured_rows = connection.execute(
+                                    "SELECT id, title, category, image_filename FROM listings "
+                                    "WHERE is_active = 1 AND image_filename IS NOT NULL "
+                                    "AND TRIM(image_filename) <> '' "
+                                    "ORDER BY created_at DESC, id DESC LIMIT ?",
+                                    (featured_limit,),
+                    ).fetchall()
+                    category_rows = connection.execute(
+                                    "SELECT id, title, category, image_filename FROM listings AS listing "
+                                    "WHERE listing.is_active = 1 AND listing.image_filename IS NOT NULL "
+                                    "AND TRIM(listing.image_filename) <> '' "
+                                    "AND listing.id = ("
+                                    "SELECT candidate.id FROM listings AS candidate "
+                                    "WHERE candidate.is_active = 1 "
+                                    "AND candidate.category = listing.category "
+                                    "AND candidate.image_filename IS NOT NULL "
+                                    "AND TRIM(candidate.image_filename) <> '' "
+                                    "ORDER BY candidate.created_at DESC, candidate.id DESC LIMIT 1"
+                                    ") ORDER BY listing.created_at DESC, listing.id DESC"
+                    ).fetchall()
+                    return {
+                                    "featured": [dict(row) for row in featured_rows],
+                                    "by_category": {
+                                                        row["category"]: dict(row) for row in category_rows
+                                    },
+                    }
+        finally:
+                    connection.close()
+            
+    
 def get_listings(category="", search=""):
     conditions = ["is_active = 1"]
     values = []
