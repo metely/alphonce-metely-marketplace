@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Unda admin | Alphonce Metely{% endblock %}
+{% block content %}
+<section class="page-intro admin-page-intro">
+  <p class="eyebrow">USANIDI WA MWANZO</p>
+  <h1>Unda akaunti ya admin.</h1>
+  <p>Ukurasa huu utafunga kiotomatiki baada ya akaunti ya kwanza kuundwa.</p>
+</section>
+<section class="admin-login-wrap">
+  <div class="admin-login-card">
+    <div class="form-heading"><span class="form-mark">AM</span><div><h2>Akaunti ya usimamizi</h2><p>Password angalau herufi 12.</p></div></div>
+    <form method="post" class="listing-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-field"><label for="username">Jina la admin <span>*</span></label><input id="username" name="username" maxlength="50" required autocomplete="username" placeholder="mf. alphonce"></div>
+      <div class="form-field"><label for="password">Password <span>*</span></label><input id="password" name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></div>
+      <button class="button button-primary submit-button" type="submit">Unda admin <span aria-hidden="true">→</span></button>
+    </form>
+  </div>
+</section>
+{% endblock %}

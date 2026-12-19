@@ -39,6 +39,11 @@ class MarketplaceTests(unittest.TestCase):
         )
         marketplace.app.config.update(TESTING=True, SECRET_KEY="test-secret")
         self.client = marketplace.app.test_client()
+        with self.client.session_transaction() as browser_session:
+            browser_session["seller_user_id"] = 1
+            browser_session["seller_username"] = "asha"
+            browser_session["seller_display_name"] = "Asha"
+            browser_session["seller_phone"] = "255712345678"
 
     def test_homepage_shows_market_categories(self):
         response = self.client.get("/")
@@ -124,6 +129,38 @@ class MarketplaceTests(unittest.TestCase):
         self.assertIn(b'enctype="multipart/form-data"', response.data)
         self.assertIn(b'name="image" type="file"', response.data)
         self.assertIn(b'accept="image/jpeg,image/png,image/webp"', response.data)
+
+    def test_seller_listing_page_requires_registered_session(self):
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+
+        response = self.client.get("/wauzaji")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/ingia-muuzaji")
+
+    def test_seller_can_register_and_publish(self):
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+        self.client.get("/jiandikishe-muuzaji")
+        with self.client.session_transaction() as browser_session:
+            csrf_token = browser_session["_csrf_token"]
+        response = self.client.post(
+            "/jiandikishe-muuzaji",
+            data={
+                "csrf_token": csrf_token,
+                "username": "AshaSeller",
+                "password": "secure passphrase",
+                "display_name": "Asha",
+                "phone": "255712345678",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/wauzaji")
+        seller = marketplace_database.get_seller_by_username("ashaseller")
+        self.assertIsNotNone(seller)
+        self.assertTrue(check_password_hash(seller["password_hash"], "secure passphrase"))
 
     @patch.object(marketplace, "sync_pending_to_mysql", return_value=0)
     def test_seller_can_publish_listing_to_sqlite(self, sync_to_mysql):
@@ -274,6 +311,29 @@ class MarketplaceTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/admin/login")
+
+    def test_first_admin_can_be_created_then_setup_redirects_to_login(self):
+        response = self.client.get("/admin/setup")
+        self.assertEqual(response.status_code, 200)
+        with self.client.session_transaction() as browser_session:
+            csrf_token = browser_session["_csrf_token"]
+        response = self.client.post(
+            "/admin/setup",
+            data={
+                "csrf_token": csrf_token,
+                "username": "alphonce",
+                "password": "secure admin password",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/admin")
+        self.assertIsNotNone(
+            marketplace_database.get_admin_by_username("alphonce")
+        )
+        setup_again = self.client.get("/admin/setup")
+        self.assertEqual(setup_again.status_code, 302)
+        self.assertEqual(setup_again.headers["Location"], "/admin/login")
 
     def test_admin_can_log_in_with_hashed_password(self):
         marketplace_database.insert_admin(

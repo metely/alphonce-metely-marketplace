@@ -15,7 +15,11 @@
     </a>
     <nav aria-label="Menyu kuu">
       <a href="{{ url_for('buyers') }}">Nunua</a>
-      <a href="{{ url_for('sellers') }}">Uza bidhaa</a>
+      {% if seller_user %}
+        <a href="{{ url_for('sellers') }}">Uza bidhaa</a>
+      {% else %}
+        <a href="{{ url_for('seller_login') }}">Ingia muuzaji</a>
+      {% endif %}
       <a class="nav-cta" href="{{ url_for('sellers') }}" aria-label="Chapisha tangazo">
         <span class="nav-cta-label">Chapisha tangazo</span>
         <span class="nav-cta-short">Uza</span>

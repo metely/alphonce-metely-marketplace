@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Uza bidhaa | Alphonce Metely{% endblock %}
 {% block content %}
+{% if seller_user %}
+<form method="post" action="{{ url_for('seller_logout') }}" class="seller-logout-row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <span>Umeingia kama <strong>{{ seller_user }}</strong></span>
+  <button class="text-button" type="submit">Toka</button>
+</form>
+{% endif %}
 <section class="page-intro">
   <p class="eyebrow">JIUNGE NA SOKO</p>
   <h1>Tangaza bidhaa yako.</h1>
@@ -21,8 +28,8 @@
         <div class="form-field"><label for="location">Eneo <span>*</span></label><input id="location" name="location" required maxlength="120" placeholder="Mf. Dar es Salaam, Tanzania"></div>
       </div>
       <div class="form-row">
-        <div class="form-field"><label for="seller_name">Jina lako <span>*</span></label><input id="seller_name" name="seller_name" required maxlength="100" placeholder="Jina la muuzaji"></div>
-        <div class="form-field"><label for="phone">Simu / WhatsApp <span>*</span></label><input id="phone" name="phone" type="tel" required maxlength="24" placeholder="Mf. 255712345678" aria-describedby="phone-hint"><small id="phone-hint">Tumia namba yenye kodi ya nchi, kwa mfano 255.</small></div>
+        <div class="form-field"><label for="seller_name">Jina lako <span>*</span></label><input id="seller_name" name="seller_name" required maxlength="100" value="{{ session.get('seller_display_name', '') }}" placeholder="Jina la muuzaji"></div>
+        <div class="form-field"><label for="phone">Simu / WhatsApp <span>*</span></label><input id="phone" name="phone" type="tel" required maxlength="24" value="{{ session.get('seller_phone', '') }}" placeholder="Mf. 255712345678" aria-describedby="phone-hint"><small id="phone-hint">Tumia namba yenye kodi ya nchi, kwa mfano 255.</small></div>
       </div>
       <div class="form-field"><label for="description">Maelezo ya bidhaa</label><textarea id="description" name="description" rows="5" maxlength="2000" placeholder="Eleza hali, vipimo au taarifa nyingine muhimu..."></textarea><small>Herufi 2,000 upeo.</small></div>
       <div class="form-field"><label for="image">Picha ya bidhaa (hiari)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="image-hint"><small id="image-hint">JPEG, PNG au WebP; hadi MB 5. Picha itapunguzwa na kuhifadhiwa kwa usalama.</small></div>

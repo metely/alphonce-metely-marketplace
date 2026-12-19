@@ -25,15 +25,20 @@ from flask import (
     url_for,
 )
 from werkzeug.middleware.proxy_fix import ProxyFix
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import (
     get_admin_by_username,
+    get_admin_count,
     get_admin_listings,
     get_listings,
     get_pending_mysql_sync_count,
+    get_seller_by_username,
+    get_seller_count,
     initialize_sqlite_database,
     insert_listing,
+    insert_seller,
+    insert_admin,
     sync_pending_to_mysql,
 )
 
@@ -137,6 +142,25 @@ def admin_required(view):
     return wrapped_view
 
 
+def seller_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if not session.get("seller_user_id"):
+            flash("Ingia au jiandikishe kama muuzaji kabla ya kuchapisha tangazo.", "error")
+            return redirect(url_for("seller_login"))
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+@app.context_processor
+def inject_account_state():
+    return {
+        "seller_user": session.get("seller_username"),
+        "admin_user": session.get("admin_username"),
+    }
+
+
 @app.get("/")
 def home():
     initialize_sqlite_database()
@@ -158,6 +182,42 @@ def marketplace_qr():
         download_name="alphonce-metely-qr.png",
         max_age=0,
     )
+
+
+@app.route("/admin/setup", methods=["GET", "POST"])
+def admin_setup():
+    try:
+        if get_admin_count():
+            return redirect(url_for("admin_login"))
+    except sqlite3.Error:
+        app.logger.exception("Could not inspect admin setup state.")
+        return render_template("error.html", title="Database haipatikani", message="Tafadhali jaribu tena baadaye."), 503
+
+    if request.method == "GET":
+        return render_template("admin_setup.html")
+
+    validate_csrf_token()
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    if not re.fullmatch(r"[a-z0-9_.-]{3,50}", username):
+        flash("Jina la admin linatakiwa herufi/chiffra 3 hadi 50.", "error")
+        return render_template("admin_setup.html"), 400
+    if len(password) < 12 or len(password) > 256:
+        flash("Password ya admin lazima iwe angalau herufi 12.", "error")
+        return render_template("admin_setup.html"), 400
+
+    try:
+        admin_id = insert_admin(username, generate_password_hash(password))
+    except sqlite3.Error:
+        app.logger.exception("Could not create the first admin account.")
+        flash("Akaunti ya admin haikuundwa. Tafadhali jaribu tena.", "error")
+        return render_template("admin_setup.html"), 503
+
+    session.clear()
+    session["admin_user_id"] = admin_id
+    session["admin_username"] = username
+    flash("Akaunti ya admin imeundwa.", "success")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/login", methods=["GET", "POST"])
@@ -201,6 +261,7 @@ def admin_dashboard():
     try:
         listings = get_admin_listings()
         pending_sync_count = get_pending_mysql_sync_count()
+        seller_count = get_seller_count()
     except sqlite3.Error:
         app.logger.exception("Could not load the admin dashboard.")
         flash("Matangazo hayakuweza kupakiwa kutoka SQLite.", "error")
@@ -210,6 +271,7 @@ def admin_dashboard():
                 listings=[],
                 categories=PRODUCT_CATEGORIES,
                 pending_sync_count=None,
+                seller_count=0,
             ),
             503,
         )
@@ -218,6 +280,7 @@ def admin_dashboard():
         listings=listings,
         categories=PRODUCT_CATEGORIES,
         pending_sync_count=pending_sync_count,
+        seller_count=seller_count,
     )
 
 
@@ -265,12 +328,105 @@ def buyers():
     )
 
 
+@app.route("/jiandikishe-muuzaji", methods=["GET", "POST"])
+def seller_register():
+    if request.method == "GET":
+        if session.get("seller_user_id"):
+            return redirect(url_for("sellers"))
+        return render_template("seller_auth.html", mode="register")
+
+    validate_csrf_token()
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    display_name = request.form.get("display_name", "").strip()
+    phone_input = request.form.get("phone", "").strip()
+    phone = re.sub(r"[\s()+-]", "", phone_input)
+
+    errors = []
+    if not re.fullmatch(r"[a-z0-9_.-]{3,50}", username):
+        errors.append("Jina la mtumiaji linatakiwa herufi/chiffra 3 hadi 50.")
+    if len(password) < 12 or len(password) > 256:
+        errors.append("Password lazima iwe angalau herufi 12.")
+    if not display_name or len(display_name) > 100:
+        errors.append("Jina la muuzaji linahitajika.")
+    if not re.fullmatch(r"\d{7,15}", phone):
+        errors.append("Weka namba ya simu yenye tarakimu 7 hadi 15.")
+
+    if errors:
+        for error in errors:
+            flash(error, "error")
+        return render_template("seller_auth.html", mode="register"), 400
+
+    try:
+        seller_id = insert_seller(
+            username,
+            generate_password_hash(password),
+            display_name,
+            phone,
+        )
+    except sqlite3.IntegrityError:
+        flash("Jina la mtumiaji hili tayari limesajiliwa.", "error")
+        return render_template("seller_auth.html", mode="register"), 409
+    except sqlite3.Error:
+        app.logger.exception("Could not register seller.")
+        flash("Usajili haukukamilika. Tafadhali jaribu tena.", "error")
+        return render_template("seller_auth.html", mode="register"), 503
+
+    session.clear()
+    session["seller_user_id"] = seller_id
+    session["seller_username"] = username
+    session["seller_display_name"] = display_name
+    session["seller_phone"] = phone
+    flash("Usajili umekamilika. Sasa unaweza kuchapisha tangazo.", "success")
+    return redirect(url_for("sellers"))
+
+
+@app.route("/ingia-muuzaji", methods=["GET", "POST"])
+def seller_login():
+    if request.method == "GET":
+        if session.get("seller_user_id"):
+            return redirect(url_for("sellers"))
+        return render_template("seller_auth.html", mode="login")
+
+    validate_csrf_token()
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    try:
+        seller = get_seller_by_username(username)
+    except sqlite3.Error:
+        app.logger.exception("Could not verify seller login.")
+        flash("Kuingia hakupatikani kwa sasa.", "error")
+        return render_template("seller_auth.html", mode="login"), 503
+
+    if not seller or not check_password_hash(seller["password_hash"], password):
+        flash("Jina la mtumiaji au password si sahihi.", "error")
+        return render_template("seller_auth.html", mode="login"), 401
+
+    session.clear()
+    session["seller_user_id"] = seller["id"]
+    session["seller_username"] = seller["username"]
+    session["seller_display_name"] = seller["display_name"]
+    session["seller_phone"] = seller["phone"]
+    return redirect(url_for("sellers"))
+
+
+@app.post("/toka-muuzaji")
+@seller_required
+def seller_logout():
+    validate_csrf_token()
+    session.clear()
+    flash("Umetoka kwenye akaunti ya muuzaji.", "success")
+    return redirect(url_for("seller_login"))
+
+
 @app.get("/wauzaji")
+@seller_required
 def sellers():
     return render_template("sellers.html", categories=PRODUCT_CATEGORIES)
 
 
 @app.post("/wauzaji")
+@seller_required
 def create_listing():
     validate_csrf_token()
     form = request.form

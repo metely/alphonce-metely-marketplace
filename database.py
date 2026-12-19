@@ -28,6 +28,14 @@ MYSQL_COLUMNS = {
         "image_filename",
     ),
     "admin_users": ("id", "username", "password_hash", "created_at"),
+    "seller_users": (
+        "id",
+        "username",
+        "password_hash",
+        "display_name",
+        "phone",
+        "created_at",
+    ),
 }
 
 SQLITE_SCHEMA = """
@@ -54,9 +62,17 @@ CREATE TABLE IF NOT EXISTS admin_users (
     password_hash TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS seller_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    display_name TEXT NOT NULL CHECK(length(display_name) BETWEEN 1 AND 100),
+    phone TEXT NOT NULL CHECK(length(phone) BETWEEN 7 AND 15),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS mysql_sync_outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    entity TEXT NOT NULL CHECK(entity IN ('listings', 'admin_users')),
+    entity TEXT NOT NULL CHECK(entity IN ('listings', 'admin_users', 'seller_users')),
     entity_id INTEGER NOT NULL,
     payload TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -117,7 +133,7 @@ def get_sqlite_connection():
             for row in connection.execute("PRAGMA table_info(listings)")
         }
         if (
-            not {"listings", "admin_users", "mysql_sync_outbox"}.issubset(tables)
+            not {"listings", "admin_users", "seller_users", "mysql_sync_outbox"}.issubset(tables)
             or "image_filename" not in listing_columns
         ):
             _ensure_sqlite_schema(connection)
@@ -251,6 +267,15 @@ def get_admin_by_username(username):
         connection.close()
 
 
+def get_admin_count():
+    connection = get_sqlite_connection()
+    try:
+        row = connection.execute("SELECT COUNT(*) AS count FROM admin_users").fetchone()
+        return row["count"]
+    finally:
+        connection.close()
+
+
 def insert_admin(username, password_hash):
     connection = get_sqlite_connection()
     try:
@@ -268,6 +293,51 @@ def insert_admin(username, password_hash):
             )
             _enqueue_mysql_sync(connection, "admin_users", admin["id"], admin)
             return admin["id"]
+    finally:
+        connection.close()
+
+
+def get_seller_by_username(username):
+    connection = get_sqlite_connection()
+    try:
+        row = connection.execute(
+            "SELECT id, username, password_hash, display_name, phone "
+            "FROM seller_users WHERE username = ?",
+            (username,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def insert_seller(username, password_hash, display_name, phone):
+    connection = get_sqlite_connection()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "INSERT INTO seller_users "
+                "(username, password_hash, display_name, phone) "
+                "VALUES (?, ?, ?, ?)",
+                (username, password_hash, display_name, phone),
+            )
+            seller = dict(
+                connection.execute(
+                    "SELECT id, username, password_hash, display_name, phone, created_at "
+                    "FROM seller_users WHERE id = ?",
+                    (cursor.lastrowid,),
+                ).fetchone()
+            )
+            _enqueue_mysql_sync(connection, "seller_users", seller["id"], seller)
+            return seller["id"]
+    finally:
+        connection.close()
+
+
+def get_seller_count():
+    connection = get_sqlite_connection()
+    try:
+        row = connection.execute("SELECT COUNT(*) AS count FROM seller_users").fetchone()
+        return row["count"]
     finally:
         connection.close()
 

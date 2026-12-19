@@ -113,7 +113,9 @@ Usichapishe `.env` au kuweka nenosiri la database kwenye msimbo.
 - `/` — ukurasa wa mwanzo na aina za bidhaa
 - `/qr.png` — QR code ya anwani inayotumika sasa, kwa kuonyesha au kupakua
 - `/wanunuzi` — kutafuta na kuvinjari matangazo
-- `/wauzaji` — fomu ya kuchapisha tangazo jipya
+- `/jiandikishe-muuzaji` — kuunda akaunti ya muuzaji
+- `/ingia-muuzaji` — kuingia kama muuzaji
+- `/wauzaji` — fomu ya tangazo (inafunguliwa kwa muuzaji aliyesajiliwa tu)
 - `/admin/login` — kuingia kwa admin
 - `/admin` — dashboard ya kukagua matangazo baada ya kuingia
 - `database/alphonce_market.sqlite3` — SQLite kuu na foleni ya usawazishaji

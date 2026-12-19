@@ -140,6 +140,9 @@ textarea { min-height: 110px; resize: vertical; }
 .privacy-note { margin: 0; padding: 12px; border-radius: 7px; background: rgba(188,242,207,.06); color: #aebcb7; font-size: 10px; line-height: 1.6; }
 .privacy-note span { padding-right: 7px; color: var(--mint); }
 .submit-button { justify-self: start; min-width: 190px; }
+.seller-logout-row { width: min(1200px, calc(100% - 64px)); margin: 18px auto -35px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--muted); font-size: 11px; }
+.seller-logout-row strong { color: var(--text); }
+.text-button { border: 0; background: none; color: var(--mint); cursor: pointer; font: inherit; }
 .seller-aside { padding: 14px 4px; }
 .seller-aside .eyebrow { margin-top: 10px; }
 .seller-aside h2 { margin-bottom: 23px; font: 700 25px Manrope, sans-serif; }
