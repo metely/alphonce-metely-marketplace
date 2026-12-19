@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101a22">
-  <title>{% block title %}Soko la Alphonce Metely{% endblock %}</title>
+  <title>{% block title %}Soko la Metely Chimbo{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="{{ url_for('home') }}" aria-label="Alphonce Metely, mwanzo">
-      <span class="brand-mark">AM</span>
-      <span>ALPHONCE <strong>METELY</strong><small>SOKO LA MTANDAONI</small></span>
+    <a class="brand" href="{{ url_for('home') }}" aria-label="Metely Chimbo, mwanzo">
+      <span class="brand-mark">MC</span>
+      <span>METELY <strong>CHIMBO</strong><small>SOKO LA MTANDAONI</small></span>
     </a>
     <nav aria-label="Menyu kuu">
       <a href="{{ url_for('buyers') }}">Nunua</a>
@@ -43,11 +43,11 @@
 
   <footer class="site-footer">
     <a class="brand footer-brand" href="{{ url_for('home') }}">
-      <span class="brand-mark">AM</span>
-      <span>ALPHONCE <strong>METELY</strong><small>SOKO LA MTANDAONI</small></span>
+      <span class="brand-mark">MC</span>
+      <span>METELY <strong>CHIMBO</strong><small>SOKO LA MTANDAONI</small></span>
     </a>
     <p>Kompyuta · Magari · Urembo · Vito vya thamani</p>
-    <div class="footer-meta"><a class="admin-link" href="{{ url_for('admin_login') }}">Admin</a><span>© {{ current_year }} Alphonce Metely</span></div>
+    <div class="footer-meta"><a class="admin-link" href="{{ url_for('admin_login') }}">Admin</a><span>© {{ current_year }} Metely Chimbo</span></div>
   </footer>
 </body>
 </html>
