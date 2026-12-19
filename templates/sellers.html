@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Uza bidhaa | Alphonce Metely{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">JIUNGE NA SOKO</p>
+  <h1>Tangaza bidhaa yako.</h1>
+  <p>Jaza taarifa za bidhaa. Wanunuzi watawasiliana nawe moja kwa moja.</p>
+</section>
+
+<section class="seller-form-layout">
+  <div class="seller-form-card">
+    <div class="form-heading"><span class="form-mark">↗</span><div><h2>Taarifa za tangazo</h2><p>Sehemu zote zenye <span aria-label="inahitajika">*</span> ni lazima.</p></div></div>
+    <form method="post" action="{{ url_for('create_listing') }}" class="listing-form" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-row">
+        <div class="form-field"><label for="title">Jina la bidhaa <span>*</span></label><input id="title" name="title" required maxlength="120" placeholder="Mf. Laptop Dell Latitude 5420"></div>
+        <div class="form-field"><label for="category">Aina ya bidhaa <span>*</span></label><select id="category" name="category" required><option value="">Chagua aina</option>{% for key, name in categories.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label for="price">Bei (TZS) <span>*</span></label><input id="price" name="price" type="number" min="0.01" step="0.01" required placeholder="Mf. 850000"></div>
+        <div class="form-field"><label for="location">Eneo <span>*</span></label><input id="location" name="location" required maxlength="120" placeholder="Mf. Dar es Salaam, Tanzania"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label for="seller_name">Jina lako <span>*</span></label><input id="seller_name" name="seller_name" required maxlength="100" placeholder="Jina la muuzaji"></div>
+        <div class="form-field"><label for="phone">Simu / WhatsApp <span>*</span></label><input id="phone" name="phone" type="tel" required maxlength="24" placeholder="Mf. 255712345678" aria-describedby="phone-hint"><small id="phone-hint">Tumia namba yenye kodi ya nchi, kwa mfano 255.</small></div>
+      </div>
+      <div class="form-field"><label for="description">Maelezo ya bidhaa</label><textarea id="description" name="description" rows="5" maxlength="2000" placeholder="Eleza hali, vipimo au taarifa nyingine muhimu..."></textarea><small>Herufi 2,000 upeo.</small></div>
+      <div class="form-field"><label for="image">Picha ya bidhaa (hiari)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="image-hint"><small id="image-hint">JPEG, PNG au WebP; hadi MB 5. Picha itapunguzwa na kuhifadhiwa kwa usalama.</small></div>
+      <p class="privacy-note"><span>◎</span> Namba yako itaonekana kwa wanunuzi ili waweze kuwasiliana nawe.</p>
+      <button class="button button-primary submit-button" type="submit">Chapisha tangazo <span aria-hidden="true">→</span></button>
+    </form>
+  </div>
+  <aside class="seller-aside">
+    <p class="eyebrow">JINSI INAVYOFANYA KAZI</p>
+    <h2>Hatua tatu tu.</h2>
+    <ol class="steps-list">
+      <li><span>01</span><div><b>Weka taarifa</b><p>Jaza maelezo ya bidhaa na bei yake.</p></div></li>
+      <li><span>02</span><div><b>Tangazo linaonekana</b><p>Wanunuzi wanaweza kulipata kwenye soko.</p></div></li>
+      <li><span>03</span><div><b>Wasiliana moja kwa moja</b><p>Pokea mawasiliano ya wanunuzi kwenye simu yako.</p></div></li>
+    </ol>
+    <div class="seller-tip"><span>✦</span><p><b>Kidokezo</b><br>Andika jina na maelezo yaliyo wazi ili wanunuzi waelewe bidhaa yako kwa urahisi.</p></div>
+  </aside>
+</section>
+{% endblock %}

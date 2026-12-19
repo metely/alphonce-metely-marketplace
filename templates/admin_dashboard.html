@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Admin dashboard | Alphonce Metely{% endblock %}
+{% block content %}
+<section class="admin-dashboard">
+  <div class="admin-dashboard-heading">
+    <div>
+      <p class="eyebrow">ENEO LA USIMAMIZI</p>
+      <h1>Habari, {{ session.get('admin_username') }}.</h1>
+      <p>Hapa unaweza kukagua matangazo ya soko.</p>
+    </div>
+    <form method="post" action="{{ url_for('admin_logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-quiet" type="submit">Toka kwenye akaunti <span aria-hidden="true">↗</span></button>
+    </form>
+  </div>
+
+  <div class="mysql-sync-status" role="status">
+    {% if pending_sync_count is none %}
+      <span class="sync-status-dot sync-status-warning"></span>
+      Hali ya foleni ya MySQL haikuweza kusomwa.
+    {% elif pending_sync_count %}
+      <span class="sync-status-dot sync-status-warning"></span>
+      Mabadiliko {{ pending_sync_count }} yanasubiri kusawazishwa kwenye MySQL;
+      data imehifadhiwa kwenye SQLite.
+    {% else %}
+      <span class="sync-status-dot"></span>
+      Foleni ya MySQL haina mabadiliko yanayosubiri.
+    {% endif %}
+  </div>
+
+  <section class="admin-listings-panel">
+    <div class="listings-heading">
+      <div><p class="eyebrow">SOKO LA ALPHONCE</p><h2>Matangazo ya hivi karibuni</h2></div>
+      <span class="result-count">{{ listings|length }} / 100</span>
+    </div>
+    {% if listings %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Bidhaa</th><th>Aina</th><th>Muuzaji</th><th>Mawasiliano</th><th>Bei</th><th>Hali</th></tr></thead>
+          <tbody>
+            {% for item in listings %}
+              <tr>
+                <td><strong>{{ item.title }}</strong><small>{{ item.location }}</small></td>
+                <td>{{ categories[item.category] }}</td>
+                <td>{{ item.seller_name }}</td>
+                <td>{{ item.phone }}</td>
+                <td>TZS {{ "{:,.2f}".format(item.price) }}</td>
+                <td><span class="listing-status {% if item.is_active %}status-active{% else %}status-inactive{% endif %}">{% if item.is_active %}Hai{% else %}Imefichwa{% endif %}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state admin-empty"><span class="empty-icon">⌕</span><h3>Hakuna matangazo bado</h3><p>Matangazo ya wauzaji yataonekana hapa.</p></div>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

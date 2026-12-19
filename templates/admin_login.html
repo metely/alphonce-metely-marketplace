@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Admin login | Alphonce Metely{% endblock %}
+{% block content %}
+<section class="page-intro admin-page-intro">
+  <p class="eyebrow">ENEO LA USIMAMIZI</p>
+  <h1>Karibu tena.</h1>
+  <p>Ingia ili kuona matangazo yaliyowekwa sokoni.</p>
+</section>
+
+<section class="admin-login-wrap">
+  <div class="admin-login-card">
+    <div class="form-heading">
+      <span class="form-mark">AM</span>
+      <div><h2>Admin login</h2><p>Tumia akaunti ya admin iliyotengenezwa kwa usalama.</p></div>
+    </div>
+    <form method="post" action="{{ url_for('admin_login') }}" class="listing-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-field">
+        <label for="username">Jina la mtumiaji</label>
+        <input id="username" name="username" type="text" required minlength="3" maxlength="50" autocomplete="username" autofocus>
+      </div>
+      <div class="form-field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required maxlength="256" autocomplete="current-password">
+      </div>
+      <button class="button button-primary submit-button" type="submit">Ingia kwenye dashboard <span aria-hidden="true">→</span></button>
+    </form>
+    <p class="admin-login-help">Huna akaunti? Tumia <code>python create_admin.py admin</code> kwenye PowerShell.</p>
+  </div>
+</section>
+{% endblock %}

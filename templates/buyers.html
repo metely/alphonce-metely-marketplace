@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Nunua bidhaa | Alphonce Metely{% endblock %}
+{% block content %}
+<section class="page-intro">
+  <p class="eyebrow">KARIBU SOKONI</p>
+  <h1>Bidhaa unazotafuta.</h1>
+  <p>Chuja bidhaa, linganisha bei, kisha wasiliana na muuzaji moja kwa moja.</p>
+</section>
+
+<section class="market-layout">
+  <aside class="filter-panel">
+    <h2>Tafuta bidhaa</h2>
+    <form method="get" action="{{ url_for('buyers') }}">
+      <label for="q">Neno la kutafuta</label>
+      <input id="q" name="q" type="search" maxlength="100" value="{{ search }}" placeholder="Mf. laptop, Dar es Salaam">
+      <label for="category">Aina ya bidhaa</label>
+      <select id="category" name="category">
+        <option value="">Aina zote</option>
+        {% for key, name in categories.items() %}
+          <option value="{{ key }}" {% if category == key %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+      <button class="button button-primary filter-button" type="submit">Tafuta <span aria-hidden="true">→</span></button>
+      {% if search or category %}<a class="clear-filters" href="{{ url_for('buyers') }}">Futa vichujio</a>{% endif %}
+    </form>
+    <div class="direct-note"><span>✦</span><p>Umepata unachopenda? Wasiliana na muuzaji kupitia simu au WhatsApp.</p></div>
+  </aside>
+
+  <div class="listings-area">
+    <div class="listings-heading">
+      <div><p class="eyebrow">SOKO LA ALPHONCE</p><h2>{% if category %}{{ categories[category] }}{% else %}Matangazo yote{% endif %}</h2></div>
+      <span class="result-count">{{ listings|length }}{% if listings|length == 100 %}+{% endif %} bidhaa</span>
+    </div>
+    {% if database_error %}
+      <div class="empty-state"><span class="empty-icon">!</span><h3>Bidhaa hazijapakia</h3><p>Database haipatikani kwa sasa. Tafadhali jaribu tena baadaye.</p></div>
+    {% elif listings %}
+      <div class="listing-grid">
+        {% for item in listings %}
+          <article class="listing-card">
+            {% if item.image_filename %}<img class="listing-image" src="{{ url_for('static', filename='uploads/' ~ item.image_filename) }}" alt="Picha ya {{ item.title }}" loading="lazy">{% endif %}
+            <div class="listing-card-top"><span class="listing-category">{{ categories[item.category] }}</span><span class="listing-id">#{{ "%04d"|format(item.id) }}</span></div>
+            <h3>{{ item.title }}</h3>
+            <p class="listing-description">{{ item.description or "Wasiliana na muuzaji upate maelezo zaidi." }}</p>
+            <p class="listing-price">TZS {{ "{:,.2f}".format(item.price) }}</p>
+            <div class="listing-meta"><span>⌖ {{ item.location }}</span><span>Muuzaji: {{ item.seller_name }}</span></div>
+            <a class="contact-button" href="https://wa.me/{{ item.phone }}?text={{ ('Habari, nimeona tangazo lako la ' ~ item.title ~ ' kwenye Alphonce Metely.')|urlencode }}" target="_blank" rel="noopener noreferrer">Wasiliana WhatsApp <span aria-hidden="true">↗</span></a>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state"><span class="empty-icon">⌕</span><h3>Hakuna matangazo bado</h3><p>{% if search or category %}Jaribu kubadilisha maneno ya kutafuta au aina ya bidhaa.{% else %}Matangazo mapya yakichapishwa yataonekana hapa.{% endif %}</p><a class="text-link" href="{{ url_for('sellers') }}">Kuwa wa kwanza kutangaza <span aria-hidden="true">→</span></a></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

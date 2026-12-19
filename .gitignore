@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+database/*.sqlite3
+database/*.sqlite3-shm
+database/*.sqlite3-wal
+static/uploads/

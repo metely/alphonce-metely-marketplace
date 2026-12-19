@@ -1,0 +1,6 @@
+Flask>=3.0,<4
+mysql-connector-python>=9.0,<10
+python-dotenv>=1.0,<2
+qrcode[pil]>=8.0,<9
+waitress>=3.0,<4
+gunicorn>=23.0,<24
