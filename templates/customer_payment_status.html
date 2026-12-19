@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Hali ya akaunti | Metely Chimbo{% endblock %}
+{% block content %}
+<section class="page-intro admin-page-intro">
+  <p class="eyebrow">AKAUNTI YA MTEJA</p>
+  <h1>{% if customer.status == "approved" %}Akaunti imeidhinishwa{% else %}Uhakiki wa malipo unasubiri{% endif %}</h1>
+  <p>{% if customer.status == "approved" %}Malipo yako yamethibitishwa. Sasa unaweza kuendelea kutumia huduma za ununuzi.{% else %}Admin atahakiki msimbo wako wa muamala kupitia Tigo Pesa. Akaunti itafunguliwa baada ya uhakiki.{% endif %}</p>
+</section>
+<section class="admin-login-wrap">
+  <div class="admin-login-card">
+    {% if customer.status == "approved" %}
+      <div class="form-heading"><span class="form-mark">✓</span><div><h2>Karibu, {{ customer.display_name }}</h2><p>Akaunti yako iko tayari.</p></div></div>
+      <a class="button button-primary submit-button" href="{{ url_for('buyers') }}">Endelea kununua <span aria-hidden="true">→</span></a>
+    {% else %}
+      <div class="form-heading"><span class="form-mark">…</span><div><h2>Usajili wako unasubiri</h2><p>Msimbo uliotuma: <strong>{{ customer.payment_reference }}</strong></p></div></div>
+      <div class="privacy-note"><strong>{{ payment_method }}: {{ payment_phone }}</strong><br>Kiasi cha malipo: TSh {{ "{:,}".format(payment_amount) }}. Admin atalinganisha msimbo na muamala halisi kabla ya kuidhinisha.</div>
+      <form method="post" action="{{ url_for('customer_update_payment_reference') }}" class="listing-form customer-status-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-field"><label for="payment_reference">Sahihisha msimbo wa muamala</label><input id="payment_reference" name="payment_reference" maxlength="50" required autocomplete="off"></div>
+        <button class="button button-primary submit-button" type="submit">Tuma msimbo uliosahihishwa <span aria-hidden="true">→</span></button>
+      </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('customer_logout') }}" class="customer-logout-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-quiet" type="submit">Toka kwenye akaunti</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

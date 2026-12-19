@@ -17,6 +17,7 @@ from flask import (
     Flask,
     abort,
     flash,
+    g,
     redirect,
     render_template,
     request,
@@ -31,18 +32,22 @@ from database import (
     get_admin_by_username,
     get_admin_count,
     get_admin_listings,
-get_homepage_images,
-
-
+    get_homepage_images,
+    get_customer_by_id,
+    get_customer_by_username,
+    get_customer_applications,
     get_listings,
     get_pending_mysql_sync_count,
     get_seller_by_username,
     get_seller_count,
+    approve_customer,
     initialize_sqlite_database,
+    insert_customer,
     insert_listing,
     insert_seller,
     insert_admin,
     sync_pending_to_mysql,
+    update_customer_payment_reference,
 )
 
 app = Flask(__name__)
@@ -65,6 +70,9 @@ PRODUCT_CATEGORIES = {
     "urembo": "Urembo",
     "vito": "Vito vya thamani",
 }
+CUSTOMER_PAYMENT_AMOUNT = 10_000
+CUSTOMER_PAYMENT_METHOD = "Tigo Pesa"
+CUSTOMER_PAYMENT_PHONE = "0713958020"
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_IMAGE_PIXELS = 20_000_000
 
@@ -156,19 +164,76 @@ def seller_required(view):
     return wrapped_view
 
 
+def customer_required(approved=False):
+    def decorator(view):
+        @wraps(view)
+        def wrapped_view(*args, **kwargs):
+            customer_id = session.get("customer_user_id")
+            if not customer_id:
+                flash("Jisajili au ingia kama mteja ili kuendelea.", "error")
+                return redirect(url_for("customer_login"))
+
+            try:
+                customer = get_customer_by_id(customer_id)
+            except sqlite3.Error:
+                app.logger.exception("Could not verify customer account status.")
+                return (
+                    render_template(
+                        "error.html",
+                        title="Database haipatikani",
+                        message="Hali ya akaunti haikuweza kuthibitishwa. Tafadhali jaribu tena.",
+                    ),
+                    503,
+                )
+
+            if not customer:
+                session.pop("customer_user_id", None)
+                session.pop("customer_username", None)
+                flash("Akaunti haikupatikana. Tafadhali jisajili tena.", "error")
+                return redirect(url_for("customer_register"))
+
+            session["customer_username"] = customer["username"]
+            g.customer_account = customer
+            if approved and customer["status"] != "approved":
+                flash("Akaunti yako inasubiri uhakiki wa malipo na admin.", "error")
+                return redirect(url_for("customer_payment_status"))
+            return view(*args, **kwargs)
+
+        return wrapped_view
+
+    return decorator
+
+
 @app.context_processor
 def inject_account_state():
     return {
         "seller_user": session.get("seller_username"),
         "admin_user": session.get("admin_username"),
+        "customer_user": session.get("customer_username"),
     }
 
 
 @app.get("/")
 def home():
     initialize_sqlite_database()
-    homepage_images = get_homepage_images()
-    return render_template("index.html", categories=PRODUCT_CATEGORIES, featured_listings=homepage_images["featured"], category_images=homepage_images["by_category"])
+    try:
+        homepage_images = get_homepage_images()
+    except sqlite3.Error:
+        app.logger.exception("Could not load homepage product images.")
+        return (
+            render_template(
+                "error.html",
+                title="Database haipatikani",
+                message="Picha za bidhaa hazikuweza kupakiwa. Tafadhali jaribu tena baadaye.",
+            ),
+            503,
+        )
+    return render_template(
+        "index.html",
+        categories=PRODUCT_CATEGORIES,
+        featured_listings=homepage_images["featured"],
+        category_images=homepage_images["by_category"],
+    )
 
 
 @app.get("/qr.png")
@@ -266,9 +331,10 @@ def admin_dashboard():
         listings = get_admin_listings()
         pending_sync_count = get_pending_mysql_sync_count()
         seller_count = get_seller_count()
+        customer_applications = get_customer_applications()
     except sqlite3.Error:
         app.logger.exception("Could not load the admin dashboard.")
-        flash("Matangazo hayakuweza kupakiwa kutoka SQLite.", "error")
+        flash("Taarifa za dashboard hazikuweza kupakiwa kutoka SQLite.", "error")
         return (
             render_template(
                 "admin_dashboard.html",
@@ -276,6 +342,7 @@ def admin_dashboard():
                 categories=PRODUCT_CATEGORIES,
                 pending_sync_count=None,
                 seller_count=0,
+                customer_applications=[],
             ),
             503,
         )
@@ -285,7 +352,26 @@ def admin_dashboard():
         categories=PRODUCT_CATEGORIES,
         pending_sync_count=pending_sync_count,
         seller_count=seller_count,
+        customer_applications=customer_applications,
     )
+
+
+@app.post("/admin/customers/<int:customer_id>/approve")
+@admin_required
+def admin_approve_customer(customer_id):
+    validate_csrf_token()
+    try:
+        approved = approve_customer(customer_id)
+    except sqlite3.Error:
+        app.logger.exception("Could not approve customer account.")
+        flash("Akaunti haikuidhinishwa. Tafadhali jaribu tena.", "error")
+        return redirect(url_for("admin_dashboard"))
+
+    if approved:
+        flash("Malipo yamehakikiwa na akaunti ya mteja imeidhinishwa.", "success")
+    else:
+        flash("Akaunti haipo au tayari imeidhinishwa.", "error")
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.post("/admin/logout")
@@ -297,7 +383,201 @@ def admin_logout():
     return redirect(url_for("admin_login"))
 
 
+@app.route("/mteja/jisajili", methods=["GET", "POST"])
+def customer_register():
+    if request.method == "GET":
+        if session.get("customer_user_id"):
+            return redirect(url_for("customer_payment_status"))
+        return render_template(
+            "customer_auth.html",
+            mode="register",
+            payment_amount=CUSTOMER_PAYMENT_AMOUNT,
+            payment_method=CUSTOMER_PAYMENT_METHOD,
+            payment_phone=CUSTOMER_PAYMENT_PHONE,
+        )
+
+    validate_csrf_token()
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    display_name = request.form.get("display_name", "").strip()
+    phone_input = request.form.get("phone", "").strip()
+    phone = re.sub(r"[\s()+-]", "", phone_input)
+    payment_reference = re.sub(
+        r"\s+",
+        "",
+        request.form.get("payment_reference", ""),
+    ).upper()
+
+    errors = []
+    if not re.fullmatch(r"[a-z0-9_.-]{3,50}", username):
+        errors.append("Jina la mtumiaji linatakiwa herufi/chiffra 3 hadi 50.")
+    if len(password) < 12 or len(password) > 256:
+        errors.append("Password lazima iwe angalau herufi 12.")
+    if not display_name or len(display_name) > 100:
+        errors.append("Jina la mteja linahitajika.")
+    if not re.fullmatch(r"\d{7,15}", phone):
+        errors.append("Weka namba ya simu yenye tarakimu 7 hadi 15.")
+    if not re.fullmatch(r"[A-Z0-9-]{4,50}", payment_reference):
+        errors.append("Weka msimbo halali wa muamala (herufi/namba 4 hadi 50).")
+
+    if errors:
+        for error in errors:
+            flash(error, "error")
+        return (
+            render_template(
+                "customer_auth.html",
+                mode="register",
+                payment_amount=CUSTOMER_PAYMENT_AMOUNT,
+                payment_method=CUSTOMER_PAYMENT_METHOD,
+                payment_phone=CUSTOMER_PAYMENT_PHONE,
+            ),
+            400,
+        )
+
+    try:
+        customer_id = insert_customer(
+            username,
+            generate_password_hash(password),
+            display_name,
+            phone,
+            payment_reference,
+        )
+    except sqlite3.IntegrityError:
+        flash(
+            "Jina la mtumiaji au msimbo huu wa muamala tayari umetumika.",
+            "error",
+        )
+        return (
+            render_template(
+                "customer_auth.html",
+                mode="register",
+                payment_amount=CUSTOMER_PAYMENT_AMOUNT,
+                payment_method=CUSTOMER_PAYMENT_METHOD,
+                payment_phone=CUSTOMER_PAYMENT_PHONE,
+            ),
+            409,
+        )
+    except sqlite3.Error:
+        app.logger.exception("Could not register customer.")
+        flash("Usajili haukukamilika. Tafadhali jaribu tena.", "error")
+        return (
+            render_template(
+                "customer_auth.html",
+                mode="register",
+                payment_amount=CUSTOMER_PAYMENT_AMOUNT,
+                payment_method=CUSTOMER_PAYMENT_METHOD,
+                payment_phone=CUSTOMER_PAYMENT_PHONE,
+            ),
+            503,
+        )
+
+    session.clear()
+    session["customer_user_id"] = customer_id
+    session["customer_username"] = username
+    flash("Usajili umepokelewa. Akaunti itafunguliwa baada ya uhakiki wa malipo.", "success")
+    return redirect(url_for("customer_payment_status"))
+
+
+@app.route("/mteja/ingia", methods=["GET", "POST"])
+def customer_login():
+    if request.method == "GET":
+        if session.get("customer_user_id"):
+            return redirect(url_for("customer_payment_status"))
+        return render_template("customer_auth.html", mode="login")
+
+    validate_csrf_token()
+    username = request.form.get("username", "").strip().lower()
+    password = request.form.get("password", "")
+    if (
+        not re.fullmatch(r"[a-z0-9_.-]{3,50}", username)
+        or not password
+        or len(password) > 256
+    ):
+        flash("Jina la mtumiaji au password si sahihi.", "error")
+        return render_template("customer_auth.html", mode="login"), 401
+
+    try:
+        customer = get_customer_by_username(username)
+    except sqlite3.Error:
+        app.logger.exception("Could not verify customer login.")
+        flash("Kuingia hakupatikani kwa sasa.", "error")
+        return render_template("customer_auth.html", mode="login"), 503
+
+    if not customer or not check_password_hash(
+        customer["password_hash"],
+        password,
+    ):
+        flash("Jina la mtumiaji au password si sahihi.", "error")
+        return render_template("customer_auth.html", mode="login"), 401
+
+    session.clear()
+    session["customer_user_id"] = customer["id"]
+    session["customer_username"] = customer["username"]
+    if customer["status"] == "approved":
+        return redirect(url_for("buyers"))
+    return redirect(url_for("customer_payment_status"))
+
+
+@app.get("/mteja/hali")
+@customer_required()
+def customer_payment_status():
+    return render_template(
+        "customer_payment_status.html",
+        customer=g.customer_account,
+        payment_amount=CUSTOMER_PAYMENT_AMOUNT,
+        payment_method=CUSTOMER_PAYMENT_METHOD,
+        payment_phone=CUSTOMER_PAYMENT_PHONE,
+    )
+
+
+@app.post("/mteja/msimbo")
+@customer_required()
+def customer_update_payment_reference():
+    validate_csrf_token()
+    if g.customer_account["status"] == "approved":
+        flash("Akaunti yako tayari imeidhinishwa.", "success")
+        return redirect(url_for("buyers"))
+
+    payment_reference = re.sub(
+        r"\s+",
+        "",
+        request.form.get("payment_reference", ""),
+    ).upper()
+    if not re.fullmatch(r"[A-Z0-9-]{4,50}", payment_reference):
+        flash("Weka msimbo halali wa muamala (herufi/namba 4 hadi 50).", "error")
+        return redirect(url_for("customer_payment_status"))
+
+    try:
+        updated = update_customer_payment_reference(
+            g.customer_account["id"],
+            payment_reference,
+        )
+    except sqlite3.IntegrityError:
+        flash("Msimbo huu wa muamala tayari umetumika.", "error")
+        return redirect(url_for("customer_payment_status"))
+    except sqlite3.Error:
+        app.logger.exception("Could not update customer payment reference.")
+        flash("Msimbo haukuhifadhiwa. Tafadhali jaribu tena.", "error")
+        return redirect(url_for("customer_payment_status"))
+
+    if updated:
+        flash("Msimbo mpya umepokelewa kwa uhakiki.", "success")
+    else:
+        flash("Msimbo haukubadilishwa. Tafadhali ingia tena.", "error")
+    return redirect(url_for("customer_payment_status"))
+
+
+@app.post("/mteja/toka")
+@customer_required()
+def customer_logout():
+    validate_csrf_token()
+    session.clear()
+    flash("Umetoka kwenye akaunti ya mteja.", "success")
+    return redirect(url_for("customer_login"))
+
+
 @app.get("/wanunuzi")
+@customer_required(approved=True)
 def buyers():
     category = request.args.get("category", "").strip()
     search = request.args.get("q", "").strip()
@@ -541,7 +821,7 @@ def create_listing():
             "Tangazo limehifadhiwa kwenye SQLite na nakala ya MySQL imesasishwa.",
             "success",
         )
-    return redirect(url_for("buyers"))
+    return redirect(url_for("sellers"))
 
 
 @app.errorhandler(400)

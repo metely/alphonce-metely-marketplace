@@ -15,6 +15,11 @@
     </a>
     <nav aria-label="Menyu kuu">
       <a href="{{ url_for('buyers') }}">Nunua</a>
+      {% if customer_user %}
+        <a href="{{ url_for('customer_payment_status') }}">Akaunti ya mteja</a>
+      {% else %}
+        <a href="{{ url_for('customer_register') }}">Jisajili mteja</a>
+      {% endif %}
       {% if seller_user %}
         <a href="{{ url_for('sellers') }}">Uza bidhaa</a>
       {% else %}

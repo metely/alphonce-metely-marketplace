@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">ENEO LA USIMAMIZI</p>
       <h1>Habari, {{ session.get('admin_username') }}.</h1>
-      <p>Hapa unaweza kukagua matangazo ya soko.</p>
+      <p>Hapa unaweza kukagua malipo ya wateja na matangazo ya soko.</p>
     </div>
     <form method="post" action="{{ url_for('admin_logout') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -28,6 +28,44 @@
     {% endif %}
   </div>
   <div class="mysql-sync-status" role="status"><span class="sync-status-dot"></span>{{ seller_count }} muuzaji aliyesajiliwa anayeruhusiwa kuchapisha.</div>
+
+  <section class="admin-listings-panel">
+    <div class="listings-heading">
+      <div><p class="eyebrow">HAKIKI YA MALIPO</p><h2>Maombi yote ya wateja</h2></div>
+      <span class="result-count">{{ customer_applications|length }} wateja</span>
+    </div>
+    {% if customer_applications %}
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Mteja</th><th>Username</th><th>Simu</th><th>Msimbo wa muamala</th><th>Hali / Hatua</th></tr></thead>
+          <tbody>
+            {% for customer in customer_applications %}
+              <tr>
+                <td><strong>{{ customer.display_name }}</strong><small>{{ customer.created_at }}</small></td>
+                <td>{{ customer.username }}</td>
+                <td>{{ customer.phone }}</td>
+                <td><strong>{{ customer.payment_reference }}</strong></td>
+                <td>
+                  {% if customer.status == "pending" %}
+                    <form method="post" action="{{ url_for('admin_approve_customer', customer_id=customer.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="button button-primary" type="submit">Nimehakiki malipo, idhinisha</button>
+                    </form>
+                  {% else %}
+                    <span class="listing-status status-active">Imeidhinishwa</span>
+                    <small>{{ customer.approved_at }}</small>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="admin-login-help">Maombi yote yanaonekana hapa. Thibitisha msimbo kwenye Tigo Pesa kabla ya kubonyeza kitufe cha kuidhinisha.</p>
+    {% else %}
+      <div class="empty-state admin-empty"><span class="empty-icon">✓</span><h3>Hakuna maombi ya wateja</h3><p>Usajili mpya wenye msimbo wa malipo utaonekana hapa.</p></div>
+    {% endif %}
+  </section>
 
   <section class="admin-listings-panel">
     <div class="listings-heading">

@@ -70,6 +70,19 @@ CREATE TABLE IF NOT EXISTS seller_users (
     phone TEXT NOT NULL CHECK(length(phone) BETWEEN 7 AND 15),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS customer_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    display_name TEXT NOT NULL CHECK(length(display_name) BETWEEN 1 AND 100),
+    phone TEXT NOT NULL CHECK(length(phone) BETWEEN 7 AND 15),
+    payment_reference TEXT NOT NULL UNIQUE
+        CHECK(length(payment_reference) BETWEEN 4 AND 50),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK(status IN ('pending', 'approved')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    approved_at TEXT
+);
 CREATE TABLE IF NOT EXISTS mysql_sync_outbox (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     entity TEXT NOT NULL CHECK(entity IN ('listings', 'admin_users', 'seller_users')),
@@ -133,7 +146,13 @@ def get_sqlite_connection():
             for row in connection.execute("PRAGMA table_info(listings)")
         }
         if (
-            not {"listings", "admin_users", "seller_users", "mysql_sync_outbox"}.issubset(tables)
+            not {
+                "listings",
+                "admin_users",
+                "seller_users",
+                "customer_users",
+                "mysql_sync_outbox",
+            }.issubset(tables)
             or "image_filename" not in listing_columns
         ):
             _ensure_sqlite_schema(connection)
@@ -209,38 +228,38 @@ def insert_listing(
 
 
 def get_homepage_images(featured_limit=4):
-        connection = get_sqlite_connection()
-        try:
-                    featured_rows = connection.execute(
-                                    "SELECT id, title, category, image_filename FROM listings "
-                                    "WHERE is_active = 1 AND image_filename IS NOT NULL "
-                                    "AND TRIM(image_filename) <> '' "
-                                    "ORDER BY created_at DESC, id DESC LIMIT ?",
-                                    (featured_limit,),
-                    ).fetchall()
-                    category_rows = connection.execute(
-                                    "SELECT id, title, category, image_filename FROM listings AS listing "
-                                    "WHERE listing.is_active = 1 AND listing.image_filename IS NOT NULL "
-                                    "AND TRIM(listing.image_filename) <> '' "
-                                    "AND listing.id = ("
-                                    "SELECT candidate.id FROM listings AS candidate "
-                                    "WHERE candidate.is_active = 1 "
-                                    "AND candidate.category = listing.category "
-                                    "AND candidate.image_filename IS NOT NULL "
-                                    "AND TRIM(candidate.image_filename) <> '' "
-                                    "ORDER BY candidate.created_at DESC, candidate.id DESC LIMIT 1"
-                                    ") ORDER BY listing.created_at DESC, listing.id DESC"
-                    ).fetchall()
-                    return {
-                                    "featured": [dict(row) for row in featured_rows],
-                                    "by_category": {
-                                                        row["category"]: dict(row) for row in category_rows
-                                    },
-                    }
-        finally:
-                    connection.close()
-            
-    
+    connection = get_sqlite_connection()
+    try:
+        featured_rows = connection.execute(
+            "SELECT id, title, category, image_filename FROM listings "
+            "WHERE is_active = 1 AND image_filename IS NOT NULL "
+            "AND TRIM(image_filename) <> '' "
+            "ORDER BY created_at DESC, id DESC LIMIT ?",
+            (featured_limit,),
+        ).fetchall()
+        category_rows = connection.execute(
+            "SELECT id, title, category, image_filename FROM listings AS listing "
+            "WHERE listing.is_active = 1 AND listing.image_filename IS NOT NULL "
+            "AND TRIM(listing.image_filename) <> '' "
+            "AND listing.id = ("
+            "SELECT candidate.id FROM listings AS candidate "
+            "WHERE candidate.is_active = 1 "
+            "AND candidate.category = listing.category "
+            "AND candidate.image_filename IS NOT NULL "
+            "AND TRIM(candidate.image_filename) <> '' "
+            "ORDER BY candidate.created_at DESC, candidate.id DESC LIMIT 1"
+            ") ORDER BY listing.created_at DESC, listing.id DESC"
+        ).fetchall()
+        return {
+            "featured": [dict(row) for row in featured_rows],
+            "by_category": {
+                row["category"]: dict(row) for row in category_rows
+            },
+        }
+    finally:
+        connection.close()
+
+
 def get_listings(category="", search=""):
     conditions = ["is_active = 1"]
     values = []
@@ -362,6 +381,102 @@ def insert_seller(username, password_hash, display_name, phone):
             )
             _enqueue_mysql_sync(connection, "seller_users", seller["id"], seller)
             return seller["id"]
+    finally:
+        connection.close()
+
+
+def insert_customer(
+    username,
+    password_hash,
+    display_name,
+    phone,
+    payment_reference,
+):
+    connection = get_sqlite_connection()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "INSERT INTO customer_users "
+                "(username, password_hash, display_name, phone, payment_reference) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    username,
+                    password_hash,
+                    display_name,
+                    phone,
+                    payment_reference,
+                ),
+            )
+            return cursor.lastrowid
+    finally:
+        connection.close()
+
+
+def get_customer_by_username(username):
+    connection = get_sqlite_connection()
+    try:
+        row = connection.execute(
+            "SELECT id, username, password_hash, display_name, phone, "
+            "payment_reference, status, created_at, approved_at "
+            "FROM customer_users WHERE username = ?",
+            (username,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def get_customer_by_id(customer_id):
+    connection = get_sqlite_connection()
+    try:
+        row = connection.execute(
+            "SELECT id, username, display_name, phone, payment_reference, "
+            "status, created_at, approved_at FROM customer_users WHERE id = ?",
+            (customer_id,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        connection.close()
+
+
+def update_customer_payment_reference(customer_id, payment_reference):
+    connection = get_sqlite_connection()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "UPDATE customer_users SET payment_reference = ? "
+                "WHERE id = ? AND status = 'pending'",
+                (payment_reference, customer_id),
+            )
+            return cursor.rowcount == 1
+    finally:
+        connection.close()
+
+
+def get_customer_applications():
+    connection = get_sqlite_connection()
+    try:
+        rows = connection.execute(
+            "SELECT id, username, display_name, phone, payment_reference, "
+            "status, created_at, approved_at FROM customer_users "
+            "ORDER BY created_at DESC, id DESC"
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        connection.close()
+
+
+def approve_customer(customer_id):
+    connection = get_sqlite_connection()
+    try:
+        with connection:
+            cursor = connection.execute(
+                "UPDATE customer_users SET status = 'approved', "
+                "approved_at = CURRENT_TIMESTAMP "
+                "WHERE id = ? AND status = 'pending'",
+                (customer_id,),
+            )
+            return cursor.rowcount == 1
     finally:
         connection.close()
 

@@ -162,6 +162,7 @@ textarea { min-height: 110px; resize: vertical; }
 .admin-login-card .submit-button { width: 100%; justify-self: stretch; margin-top: 4px; }
 .admin-login-help { margin: 18px 0 0; color: var(--muted); font-size: 10px; line-height: 1.7; }
 .admin-login-help code { color: var(--mint); }
+.customer-status-form, .customer-logout-form { margin-top: 20px; }
 .admin-dashboard { width: min(1200px, calc(100% - 64px)); margin: 0 auto; padding: 60px 0 80px; }
 .admin-dashboard-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 31px; }
 .admin-dashboard-heading h1 { margin: 0 0 9px; font: 800 clamp(32px, 4vw, 48px)/1.1 Manrope, sans-serif; letter-spacing: -.05em; }

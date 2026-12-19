@@ -39,11 +39,21 @@ class MarketplaceTests(unittest.TestCase):
         )
         marketplace.app.config.update(TESTING=True, SECRET_KEY="test-secret")
         self.client = marketplace.app.test_client()
+        customer_id = marketplace_database.insert_customer(
+            "approvedbuyer",
+            generate_password_hash("approved buyer passphrase"),
+            "Mteja Aliyeidhinishwa",
+            "255712345678",
+            "APPROVED01",
+        )
+        self.assertTrue(marketplace_database.approve_customer(customer_id))
         with self.client.session_transaction() as browser_session:
             browser_session["seller_user_id"] = 1
             browser_session["seller_username"] = "asha"
             browser_session["seller_display_name"] = "Asha"
             browser_session["seller_phone"] = "255712345678"
+            browser_session["customer_user_id"] = customer_id
+            browser_session["customer_username"] = "approvedbuyer"
 
     def test_homepage_shows_market_categories(self):
         response = self.client.get("/")
@@ -53,6 +63,38 @@ class MarketplaceTests(unittest.TestCase):
         self.assertIn(b"Magari", response.data)
         self.assertIn(b"Vito vya thamani", response.data)
         self.assertIn(b"/qr.png", response.data)
+
+    def test_homepage_uses_latest_uploaded_product_images(self):
+        marketplace_database.insert_listing(
+            "Laptop ya zamani",
+            "kompyuta",
+            "Asha",
+            "255712345678",
+            Decimal("100"),
+            "Dar es Salaam",
+            "",
+            image_filename="old-product.webp",
+        )
+        marketplace_database.insert_listing(
+            "Laptop mpya",
+            "kompyuta",
+            "Asha",
+            "255712345678",
+            Decimal("200"),
+            "Dar es Salaam",
+            "",
+            image_filename="new-product.webp",
+        )
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        newest_image = b"/static/uploads/new-product.webp"
+        older_image = b"/static/uploads/old-product.webp"
+        self.assertIn(newest_image, response.data)
+        self.assertIn(b"Laptop mpya", response.data)
+        self.assertEqual(response.data.count(newest_image), 2)
+        self.assertLess(response.data.index(newest_image), response.data.index(older_image))
 
     def test_marketplace_qr_is_a_png_for_current_origin(self):
         with patch.object(
@@ -70,6 +112,7 @@ class MarketplaceTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.mimetype, "image/png")
+        self.assertIn("metely-chimbo-qr.png", response.headers["Content-Disposition"])
         self.assertTrue(response.data.startswith(b"\x89PNG\r\n\x1a\n"))
         make_qr.assert_called_once_with("https://marketplace.example/")
         response.close()
@@ -93,6 +136,26 @@ class MarketplaceTests(unittest.TestCase):
             connection.close()
 
         self.assertIn("image_filename", columns)
+
+    def test_sqlite_adds_customer_table_to_existing_database(self):
+        connection = sqlite3.connect(self.sqlite_path)
+        connection.executescript(marketplace_database.SQLITE_SCHEMA)
+        connection.execute("DROP TABLE customer_users")
+        connection.commit()
+        connection.close()
+
+        connection = marketplace_database.get_sqlite_connection()
+        try:
+            tables = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+        finally:
+            connection.close()
+
+        self.assertIn("customer_users", tables)
 
     def test_homepage_category_photos_are_available(self):
         response = self.client.get("/")
@@ -121,6 +184,90 @@ class MarketplaceTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 400)
         get_listings.assert_not_called()
+
+    def test_customer_registration_collects_payment_code_and_waits_for_approval(self):
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+
+        registration_page = self.client.get("/mteja/jisajili")
+        self.assertEqual(registration_page.status_code, 200)
+        self.assertIn(b"Tigo Pesa: 0713958020", registration_page.data)
+        self.assertIn(b"TSh 10,000", registration_page.data)
+        with self.client.session_transaction() as browser_session:
+            csrf_token = browser_session["_csrf_token"]
+
+        response = self.client.post(
+            "/mteja/jisajili",
+            data={
+                "csrf_token": csrf_token,
+                "username": "NewBuyer",
+                "password": "secure customer passphrase",
+                "display_name": "Mteja Mpya",
+                "phone": "+255 712 345 678",
+                "payment_reference": " abcd1234 ",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/mteja/hali")
+        customer = marketplace_database.get_customer_by_username("newbuyer")
+        self.assertEqual(customer["status"], "pending")
+        self.assertEqual(customer["payment_reference"], "ABCD1234")
+        self.assertTrue(
+            check_password_hash(
+                customer["password_hash"],
+                "secure customer passphrase",
+            )
+        )
+        buyer_page = self.client.get("/wanunuzi")
+        self.assertEqual(buyer_page.status_code, 302)
+        self.assertEqual(buyer_page.headers["Location"], "/mteja/hali")
+
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+        self.client.get("/mteja/ingia")
+        with self.client.session_transaction() as browser_session:
+            login_csrf_token = browser_session["_csrf_token"]
+        login_response = self.client.post(
+            "/mteja/ingia",
+            data={
+                "csrf_token": login_csrf_token,
+                "username": "newbuyer",
+                "password": "secure customer passphrase",
+            },
+        )
+        self.assertEqual(login_response.headers["Location"], "/mteja/hali")
+
+    def test_pending_customer_can_resubmit_payment_code(self):
+        customer_id = marketplace_database.insert_customer(
+            "pendingbuyer",
+            generate_password_hash("pending buyer passphrase"),
+            "Mteja Anayesubiri",
+            "255712345678",
+            "OLDREF01",
+        )
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+            browser_session["customer_user_id"] = customer_id
+
+        self.client.get("/mteja/hali")
+        with self.client.session_transaction() as browser_session:
+            csrf_token = browser_session["_csrf_token"]
+        response = self.client.post(
+            "/mteja/msimbo",
+            data={
+                "csrf_token": csrf_token,
+                "payment_reference": "NEWREF02",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            marketplace_database.get_customer_by_username("pendingbuyer")[
+                "payment_reference"
+            ],
+            "NEWREF02",
+        )
 
     def test_seller_form_accepts_product_images(self):
         response = self.client.get("/wauzaji")
@@ -182,7 +329,7 @@ class MarketplaceTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.headers["Location"], "/wanunuzi")
+        self.assertEqual(response.headers["Location"], "/wauzaji")
         listings = marketplace_database.get_listings()
         self.assertEqual(listings[0]["phone"], "255712345678")
         self.assertEqual(listings[0]["price"], Decimal("850000.00"))
@@ -422,9 +569,58 @@ class MarketplaceTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Matangazo ya hivi karibuni", response.data)
+        self.assertIn(b"Maombi yote ya wateja", response.data)
+        self.assertIn(b"Mteja Aliyeidhinishwa", response.data)
+        self.assertIn(b"Imeidhinishwa", response.data)
         self.assertIn(b"Foleni ya MySQL haina mabadiliko yanayosubiri", response.data)
         get_admin_listings.assert_called_once_with()
         get_pending_count.assert_called_once_with()
+
+    def test_admin_can_verify_and_approve_pending_customer(self):
+        customer_id = marketplace_database.insert_customer(
+            "pendingbuyer",
+            generate_password_hash("pending buyer passphrase"),
+            "Mteja Anayesubiri",
+            "255712345678",
+            "PAYMENT77",
+        )
+        with self.client.session_transaction() as browser_session:
+            browser_session.clear()
+            browser_session["admin_user_id"] = 7
+            browser_session["admin_username"] = "admin"
+
+        dashboard = self.client.get("/admin")
+        self.assertIn(b"PAYMENT77", dashboard.data)
+        self.assertIn(
+            f"/admin/customers/{customer_id}/approve".encode(),
+            dashboard.data,
+        )
+        with self.client.session_transaction() as browser_session:
+            csrf_token = browser_session["_csrf_token"]
+        response = self.client.post(
+            f"/admin/customers/{customer_id}/approve",
+            data={"csrf_token": csrf_token},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            marketplace_database.get_customer_by_username("pendingbuyer")["status"],
+            "approved",
+        )
+        customer_client = marketplace.app.test_client()
+        customer_client.get("/mteja/ingia")
+        with customer_client.session_transaction() as browser_session:
+            customer_csrf_token = browser_session["_csrf_token"]
+        login_response = customer_client.post(
+            "/mteja/ingia",
+            data={
+                "csrf_token": customer_csrf_token,
+                "username": "pendingbuyer",
+                "password": "pending buyer passphrase",
+            },
+        )
+        self.assertEqual(login_response.headers["Location"], "/wanunuzi")
+        self.assertEqual(customer_client.get("/wanunuzi").status_code, 200)
 
     def test_sqlite_changes_remain_queued_when_mysql_is_unavailable(self):
         marketplace_database.insert_listing(

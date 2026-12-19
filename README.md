@@ -1,4 +1,4 @@
-# Soko la Alphonce Metely
+# Soko la Metely Chimbo
 
 Tovuti ya soko inayowaunganisha wanunuzi na wauzaji wa kompyuta, magari,
 bidhaa za urembo, na vito vya thamani. Wanunuzi wanaweza kutafuta matangazo
@@ -116,9 +116,18 @@ Usichapishe `.env` au kuweka nenosiri la database kwenye msimbo.
 - `/jiandikishe-muuzaji` — kuunda akaunti ya muuzaji
 - `/ingia-muuzaji` — kuingia kama muuzaji
 - `/wauzaji` — fomu ya tangazo (inafunguliwa kwa muuzaji aliyesajiliwa tu)
+- `/mteja/jisajili` — usajili wa mteja na msimbo wa muamala wa Tigo Pesa
+- `/mteja/ingia` — kuingia na kuona hali ya idhini ya mteja
 - `/admin/login` — kuingia kwa admin
 - `/admin` — dashboard ya kukagua matangazo baada ya kuingia
 - `database/alphonce_market.sqlite3` — SQLite kuu na foleni ya usawazishaji
+
+Wateja hulipa TSh 10,000 kupitia Tigo Pesa kwenda 0713958020 na kuingiza
+msimbo wa muamala wakati wa kujisajili. Admin hukagua msimbo dhidi ya muamala
+halisi kwenye akaunti ya Tigo Pesa kabla ya kuidhinisha mteja kwenye dashboard.
+Mteja anaweza kuona hali ya usajili na kutuma msimbo uliosahihishwa akisubiri;
+huduma za ununuzi hufunguliwa baada ya idhini pekee. Mfumo hauhakiki malipo
+kiotomatiki kupitia API.
 
 QR code kwenye ukurasa wa mwanzo hutengenezwa kwa anwani inayotumika wakati
 inaombwa. Kwa Quick Tunnel, itafuata kiungo kipya kila tunnel inapoanzishwa;
