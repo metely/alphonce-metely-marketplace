@@ -179,7 +179,7 @@ def marketplace_qr():
     return send_file(
         output,
         mimetype="image/png",
-        download_name="alphonce-metely-qr.png",
+        download_name="metely-chimbo-qr.png",
         max_age=0,
     )
 
