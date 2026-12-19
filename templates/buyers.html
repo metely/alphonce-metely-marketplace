@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Nunua bidhaa | Alphonce Metely{% endblock %}
+{% block title %}Nunua bidhaa | Metely Chimbo{% endblock %}
 {% block content %}
 <section class="page-intro">
   <p class="eyebrow">KARIBU SOKONI</p>
@@ -28,7 +28,7 @@
 
   <div class="listings-area">
     <div class="listings-heading">
-      <div><p class="eyebrow">SOKO LA ALPHONCE</p><h2>{% if category %}{{ categories[category] }}{% else %}Matangazo yote{% endif %}</h2></div>
+      <div><p class="eyebrow">SOKO LA METELY CHIMBO</p><h2>{% if category %}{{ categories[category] }}{% else %}Matangazo yote{% endif %}</h2></div>
       <span class="result-count">{{ listings|length }}{% if listings|length == 100 %}+{% endif %} bidhaa</span>
     </div>
     {% if database_error %}
@@ -43,7 +43,7 @@
             <p class="listing-description">{{ item.description or "Wasiliana na muuzaji upate maelezo zaidi." }}</p>
             <p class="listing-price">TZS {{ "{:,.2f}".format(item.price) }}</p>
             <div class="listing-meta"><span>⌖ {{ item.location }}</span><span>Muuzaji: {{ item.seller_name }}</span></div>
-            <a class="contact-button" href="https://wa.me/{{ item.phone }}?text={{ ('Habari, nimeona tangazo lako la ' ~ item.title ~ ' kwenye Alphonce Metely.')|urlencode }}" target="_blank" rel="noopener noreferrer">Wasiliana WhatsApp <span aria-hidden="true">↗</span></a>
+            <a class="contact-button" href="https://wa.me/{{ item.phone }}?text={{ ('Habari, nimeona tangazo lako la ' ~ item.title ~ ' kwenye Metely Chimbo.')|urlencode }}" target="_blank" rel="noopener noreferrer">Wasiliana WhatsApp <span aria-hidden="true">↗</span></a>
           </article>
         {% endfor %}
       </div>
