@@ -13,7 +13,7 @@
     <div class="hero-note"><span class="note-icon">↗</span><span>Wasiliana na muuzaji moja kwa moja<br>kupitia simu au WhatsApp.</span></div>
   </div>
   <div class="hero-art" aria-label="Picha za bidhaa zinazopatikana sokoni">
-    <div class="hero-photo-grid">
+    <div class="hero-photo-grid">{% if featured_listings %}{% for item in featured_listings %}<figure class="hero-photo-card"><img src="{{ url_for('static', filename='uploads/' ~ item.image_filename) }}" alt="Picha ya {{ item.title }}" decoding="async"><figcaption><small>{{ categories[item.category] }}</small>{{ item.title }}</figcaption></figure>{% endfor %}{% else %}
       <figure class="hero-photo-card">
         <img src="{{ url_for('static', filename='images/kompyuta.jpg') }}" alt="Laptop ya kisasa mezani" decoding="async">
         <figcaption><small>TEKNOLOJIA</small>Kompyuta</figcaption>
@@ -30,7 +30,7 @@
         <img src="{{ url_for('static', filename='images/vito.jpg') }}" alt="Mkufu wa lulu kwenye kisanduku" decoding="async">
         <figcaption><small>THAMANI YA PEKEE</small>Vito</figcaption>
       </figure>
-    </div>
+{% endif %}    </div>
     <div class="hero-photo-brand" aria-hidden="true"><span>MC</span><small>SOKO</small></div>
     <p class="hero-photo-caption"><span class="status-dot"></span>TAFUTA · CHAGUA · WASILIANA</p>
   </div>
@@ -44,7 +44,7 @@
   <div class="category-grid">
     {% for key, name in categories.items() %}
       <a class="category-card category-{{ key }}" href="{{ url_for('buyers', category=key) }}">
-        <img class="category-image" src="{{ url_for('static', filename='images/' ~ key ~ '.jpg') }}" alt="" loading="lazy" decoding="async">
+        <img class="category-image" src="{{ url_for('static', filename=('uploads/' ~ category_images[key].image_filename) if key in category_images else ('images/' ~ key ~ '.jpg')) }}" alt="{{ ('Picha ya ' ~ category_images[key].title) if key in category_images else '' }}" loading="lazy" decoding="async">
         <span class="category-label"><span><b>{{ name }}</b><small>Gundua bidhaa <span aria-hidden="true">↗</span></small></span></span>
       </a>
     {% endfor %}
